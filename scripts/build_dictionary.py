@@ -96,10 +96,28 @@ def load_entries(dict_name: str, path, used_ids: set) -> list[dict]:
 
 
 def build_word_index(entries: list[dict]) -> dict[str, list[str]]:
-    """Map raw headword -> list of entry ids (for resolving cross-references)."""
+    """Map raw headword, and its spelling/gender variants -> entry ids (for
+    resolving cross-references). A see_also/relation target naming an
+    alternate spelling (e.g. "гьабги" for "абги") resolves to that entry —
+    including, harmlessly, to itself when the target happens to be one of
+    the entry's own variant spellings.
+
+    Real headwords take priority over anyone else's variant spelling: e.g.
+    "макъан" is both its own article (melody/tune) AND listed in "бакъан"'s
+    spelling_forms. Registering headwords first and then skipping any
+    variant that collides with one keeps "see also: макъан" resolving to
+    the макъан article itself, not to бакъан.
+    """
     idx: dict[str, list[str]] = {}
     for e in entries:
         idx.setdefault(e["word"], []).append(e["id"])
+
+    for e in entries:
+        for variant in (e.get("spelling_forms") or []) + (e.get("gender_forms") or []):
+            if variant in idx:
+                continue  # a real article owns this name — don't shadow it
+            idx.setdefault(variant, []).append(e["id"])
+
     return idx
 
 
@@ -124,6 +142,7 @@ def transform_entry(entry: dict, word_index: dict[str, list[str]]) -> dict:
         "forms": entry.get("forms", []),
         "labels": entry.get("labels", []),
         "gender_forms": entry.get("gender_forms"),
+        "spelling_forms": entry.get("spelling_forms"),
         "exclamation": entry.get("exclamation"),
         "precomment": entry.get("precomment"),
         "senses": [],
@@ -172,12 +191,30 @@ def search_rows(entry: dict) -> list[tuple[str, str, str, int]]:
     add(head_lang, entry["word"], 0)            # headword
     for form in entry.get("forms", []):         # inflected forms
         add(head_lang, form, 1)
+    for form in entry.get("spelling_forms") or []:   # alternate spellings
+        add(head_lang, form, 1)
+    for form in entry.get("gender_forms") or []:     # gender-agreement forms
+        add(head_lang, form, 1)
     for sense in entry.get("senses", []):       # translation / definition
         add(sense_lang, sense.get("text"), 2)
         if INDEX_EXAMPLES:
             for ex in sense.get("examples", []) or []:
                 add("av", ex.get("av"), 3)
                 add("ru", ex.get("ru"), 3)
+    return rows
+
+
+def example_rows(entry: dict) -> list[tuple[str, str, str, str]]:
+    """Yield (entry_id, av, ru, comment) rows for the phrase/example FTS index."""
+    rows: list[tuple[str, str, str, str]] = []
+    eid = entry["id"]
+    for sense in entry.get("senses", []):
+        for ex in sense.get("examples", []) or []:
+            av = ex.get("av") or ""
+            ru = ex.get("ru") or ""
+            if not av and not ru:
+                continue
+            rows.append((eid, av, ru, ex.get("comment") or ""))
     return rows
 
 
@@ -202,11 +239,30 @@ CREATE TABLE search (
     entry_id TEXT NOT NULL,
     weight   INTEGER NOT NULL      -- 0 head, 1 form, 2 sense, 3 example
 );
+
+CREATE TABLE examples (
+    id       INTEGER PRIMARY KEY,
+    entry_id TEXT NOT NULL,
+    av       TEXT,
+    ru       TEXT,
+    comment  TEXT
+);
+
+-- FTS4, not FTS5: Android's framework SQLite (android.database.sqlite)
+-- generally does not compile in the FTS5 module ("no such module: fts5"),
+-- while FTS4 has been supported since API 11. External-content FTS4 table
+-- implicitly uses the content table's rowid (no content_rowid option, unlike
+-- FTS5) — `examples.id` is already an INTEGER PRIMARY KEY, so this lines up.
+CREATE VIRTUAL TABLE examples_fts USING fts4(
+    av, ru, comment,
+    content='examples'
+);
 """
 
 INDEXES = """
 CREATE INDEX idx_search_lang_term ON search(lang, term);
 CREATE INDEX idx_entries_dict ON entries(dict);
+CREATE INDEX idx_examples_entry ON examples(entry_id);
 """
 
 
@@ -234,6 +290,7 @@ def build(version: int, notes: str) -> dict:
         index_terms: set[str] = set()
         entry_rows = []
         all_search_rows = []
+        all_example_rows = []
         for e in entries:
             t = transform_entry(e, word_index)
             entry_rows.append((t["id"], t["dict"], t["word"], t.get("homonym"),
@@ -241,6 +298,7 @@ def build(version: int, notes: str) -> dict:
             srows = search_rows(t)
             all_search_rows.extend(srows)
             index_terms.update((lang, term) for lang, term, _, _ in srows)
+            all_example_rows.extend(example_rows(t))
 
         conn.executemany(
             "INSERT INTO entries(id,dict,word,homonym,pos,data) VALUES (?,?,?,?,?,?)",
@@ -250,6 +308,10 @@ def build(version: int, notes: str) -> dict:
             "INSERT INTO search(lang,term,entry_id,weight) VALUES (?,?,?,?)",
             all_search_rows,
         )
+        conn.executemany(
+            "INSERT INTO examples(entry_id,av,ru,comment) VALUES (?,?,?,?)",
+            all_example_rows,
+        )
 
         per_dict_stats[name] = {
             "entry_count": len(entries),
@@ -258,9 +320,10 @@ def build(version: int, notes: str) -> dict:
         total_entries += len(entries)
         sources_meta.append({"name": name, "url": src["url"], "sha256": sha256_file(path)})
         print(f"[{name}] {len(entries):,} entries, {len(index_terms):,} index terms, "
-              f"{len(all_search_rows):,} search rows")
+              f"{len(all_search_rows):,} search rows, {len(all_example_rows):,} example rows")
 
     conn.executescript(INDEXES)
+    conn.execute("INSERT INTO examples_fts(examples_fts) VALUES('rebuild')")
 
     created_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     meta = {
