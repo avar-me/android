@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "dictionary_version": 28,
-  "build_id": "2026-10-24T20-06-13Z",
+  "dictionary_version": 29,
+  "build_id": "2026-10-24T20-33-28Z",
   "sources": [
     {
       "name": "av-ru",
@@ -25,23 +25,17 @@
     }
   },
   "entry_count_total": 61809,
-  "package_url": "https://android.avar.me/releases/dictionary-v28.zip",
-  "package_sha256": "6c5e3410441158246acdc20bcb005385d64e36526c2ab23dff8f06d61c3fec12",
-  "package_size_bytes": 21252511,
-  "created_at": "2026-10-24T20:06:13Z",
+  "package_url": "https://android.avar.me/releases/dictionary-v29.zip",
+  "package_sha256": "113ddd64552de81fffb734d7c398f153bd2f9e393cd21ed5f356057277cd0f8e",
+  "package_size_bytes": 21241261,
+  "created_at": "2026-10-24T20:33:28Z",
   "min_app_version": "1.0.0",
-  "notes": "spelling_forms/gender_forms search, phrase examples FTS4, external links",
+  "notes": "Update useful links: drop ru.avar.me beta, move its icon to avar.me",
   "links": [
     {
       "id": "site",
       "title": "avar.me",
       "url": "https://avar.me",
-      "icon": "site.png"
-    },
-    {
-      "id": "stage",
-      "title": "ru.avar.me (бета)",
-      "url": "https://ru.avar.me",
       "icon": "stage.png"
     },
     {
