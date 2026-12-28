@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "dictionary_version": 31,
-  "build_id": "2026-12-07T16-25-48Z",
+  "dictionary_version": 32,
+  "build_id": "2026-12-28T13-44-14Z",
   "sources": [
     {
       "name": "av-ru",
       "url": "https://sources.avar.me/data/av-ru.jsonl",
-      "sha256": "bc3e7b3cb4c355e2b574cd2983ebcb74430cbbc85dfb5f62eafcaf1b0f5d25b8"
+      "sha256": "96a53864dad5c7e4c232f6156b92dfcbc59deb0c21b8edff5ec9b3eb10f2aee1"
     },
     {
       "name": "ru-av",
@@ -17,7 +17,7 @@
   "dictionaries": {
     "av-ru": {
       "entry_count": 22871,
-      "index_terms": 86937
+      "index_terms": 86940
     },
     "ru-av": {
       "entry_count": 38938,
@@ -25,10 +25,10 @@
     }
   },
   "entry_count_total": 61809,
-  "package_url": "https://android.avar.me/releases/dictionary-v31.zip",
-  "package_sha256": "ad0a9fb64f30fad6660f42d9a681bef49b9c422fe40fb3db650a07e3968f0a07",
-  "package_size_bytes": 21203747,
-  "created_at": "2026-12-07T16:25:48Z",
+  "package_url": "https://android.avar.me/releases/dictionary-v32.zip",
+  "package_sha256": "00263b8703993ce820999443a55f35da552ca113907088d8421e0120f4567604",
+  "package_size_bytes": 21203996,
+  "created_at": "2026-12-28T13:44:14Z",
   "min_app_version": "1.0.0",
   "notes": "",
   "links": [
